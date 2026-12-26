@@ -134,6 +134,8 @@
   }
   .navbtn:active { background: #1e2833; }
   .nav-next-wrap { float: right; margin-right: 4px; }
+  .freezebtn { margin-left: 10px; }
+  .freezebtn.on { background: #ffd166; border-color: #ffd166; color: #0a0e13; }
 
   /* Silver panel */
   .sv-total { font-size: 118px; line-height: 1.05; font-weight: 200; letter-spacing: -2px; }
@@ -332,6 +334,7 @@
 <div class="bottombar">
   <div class="nav-wrap">
     <button class="navbtn" id="prevBtn" onclick="prevPanel()">&#8249; Prev</button>
+    <button class="navbtn freezebtn" id="freezeBtn" onclick="toggleFreeze()">Freeze</button>
   </div>
   <div class="dots">
     <button class="dotbtn on" id="dot0" onclick="showPanel(0,true)"><span class="pip"></span><span class="lbl">Clock</span></button>
@@ -362,7 +365,10 @@
    4 hours), refetched every 15 min; delivered packages drop
    off 24 hours after delivery
    Full page reload: every 5 min (picks up published edits),
-   deferred while full screen is active
+   deferred while full screen is active or the panel is frozen
+   Freeze button: stops rotation (and the reload) on the current
+   panel until tapped again; Prev/Next/dots still work while
+   frozen, and panel data keeps refreshing in place
    ============================================================ */
 var ROTATE_MS = 25000;
 var RELOAD_MS = 5 * 60 * 1000;
@@ -1070,6 +1076,7 @@ function loadDeliveries() {
 var PANELS = ["panel-clock", "panel-weather", "panel-bio", "panel-silver", "panel-snow", "panel-deliveries"];
 var current = 0;
 var cycleStart = new Date().getTime();
+var frozen = false;
 
 function showPanel(i, manual) {
   current = i;
@@ -1086,7 +1093,15 @@ function prevPanel() {
 function nextPanel() {
   showPanel((current + 1) % PANELS.length, true);
 }
+function toggleFreeze() {
+  frozen = !frozen;
+  var b = el("freezeBtn");
+  b.className = "navbtn freezebtn" + (frozen ? " on" : "");
+  b.innerHTML = frozen ? "Frozen" : "Freeze";
+  if (!frozen) cycleStart = new Date().getTime();
+}
 function rotateTick() {
+  if (frozen) { el("progressBar").style.width = "100%"; return; }
   var elapsed = new Date().getTime() - cycleStart;
   var pct = (elapsed / ROTATE_MS) * 100;
   if (pct >= 100) {
@@ -1142,7 +1157,7 @@ setInterval(renderBio, 30000);
 /* Re-prune delivered packages as the 24-hour window passes */
 setInterval(function () { if (dlLastData) dlRender(dlLastData); }, 60000);
 setTimeout(function reloadCheck() {
-  if (isFullscreen()) { setTimeout(reloadCheck, 60000); return; }
+  if (isFullscreen() || frozen) { setTimeout(reloadCheck, 60000); return; }
   window.location.reload();
 }, RELOAD_MS);
 if (window.addEventListener) {
